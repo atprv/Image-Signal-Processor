@@ -145,6 +145,29 @@ def parse_args():
     )
     p.add_argument("--day-loss-weight", type=float, default=1.0)
     p.add_argument("--night-loss-weight", type=float, default=1.0)
+    p.add_argument("--tunnel-loss-weight", type=float, default=1.0)
+
+    p.add_argument(
+        "--vif-target-day",
+        type=float,
+        default=None,
+        help="Per-scene VIF floor target for day. Defaults to --vif-target.",
+    )
+    p.add_argument(
+        "--vif-target-night",
+        type=float,
+        default=None,
+        help="Per-scene VIF floor target for night. Defaults to --vif-target.",
+    )
+    p.add_argument(
+        "--vif-target-tunnel",
+        type=float,
+        default=None,
+        help="Per-scene VIF floor target for tunnel. Defaults to --vif-target.",
+    )
+    p.add_argument("--unique-target-day", type=float, default=None)
+    p.add_argument("--unique-target-night", type=float, default=None)
+    p.add_argument("--unique-target-tunnel", type=float, default=None)
     p.add_argument(
         "--isp-reg-weight",
         type=float,
@@ -195,6 +218,18 @@ def parse_args():
     )
     p.add_argument("--vif-guard-penalty", type=float, default=10.0)
     p.add_argument(
+        "--vif-min-per-scene",
+        type=float,
+        default=0.0,
+        help="Absolute per-scene VIF floor enforced at best-"
+        "checkpoint selection time (NOT in loss). If >0, "
+        "best_guarded penalises any epoch where any scene "
+        "in {day, night, tunnel} has VIF below this value. "
+        "Used to enforce the per-scene VIF >= 0.6 "
+        "criterion at the selection level without baking "
+        "per-scene asymmetry into the training objective.",
+    )
+    p.add_argument(
         "--norm-weights",
         default="artifacts/baselines/norm_weights.json",
         help="JSON file with frozen ranges/weights for the composite score. "
@@ -237,20 +272,46 @@ def resolve(path_str: str) -> Path:
 
 
 def compute_vif_guarded_score(
-    composite: float, eval_results: dict, baseline: dict, ratio: float, penalty: float
+    composite: float,
+    eval_results: dict,
+    baseline: dict,
+    ratio: float,
+    penalty: float,
+    absolute_min: float = 0.0,
 ) -> tuple[float, float]:
-    """Penalize composite scores that are achieved by collapsing scene VIF."""
-    if ratio <= 0.0:
+    """
+    Penalize composite scores that fail the per-scene VIF
+    criterion. Two independent guards, summed:
+
+    * **Ratio guard** (legacy): ``VIF_scene >= ratio * baseline_VIF_scene``.
+      Catches collapse relative to the un-trained ISP baseline.
+
+    * **Absolute-min guard** (new): ``VIF_scene >= absolute_min`` for every
+      scene present in ``eval_results``.
+
+    Returns: ``(guarded, total_violation)``. ``total_violation==0``
+    indicates a fully compliant checkpoint.
+    """
+    if ratio <= 0.0 and absolute_min <= 0.0:
         return float(composite), 0.0
 
     violation = 0.0
-    for scene in ("day", "night"):
-        result = eval_results.get(scene)
-        baseline_scene = baseline.get(scene)
-        if result is None or baseline_scene is None:
-            continue
-        floor = float(ratio) * float(baseline_scene["vif"])
-        violation += max(0.0, floor - float(result["vif"]))
+
+    if ratio > 0.0:
+        for scene in ("day", "night"):
+            result = eval_results.get(scene)
+            baseline_scene = baseline.get(scene)
+            if result is None or baseline_scene is None:
+                continue
+            floor = float(ratio) * float(baseline_scene["vif"])
+            violation += max(0.0, floor - float(result["vif"]))
+
+    if absolute_min > 0.0:
+        for scene in ("day", "night", "tunnel"):
+            result = eval_results.get(scene)
+            if result is None:
+                continue
+            violation += max(0.0, float(absolute_min) - float(result["vif"]))
 
     guarded = float(composite) - float(penalty) * violation
     return guarded, violation
@@ -695,17 +756,47 @@ def main():
     print(f"\nTrain batches: {n_total_batches} ({len(train_loader.dataset)} patches)")
     scene_params_by_id = make_full_scene_params(config, device) if args.scene_aware_train else None
     scene_loss_weights_by_id = None
-    if args.day_loss_weight != 1.0 or args.night_loss_weight != 1.0:
+    if (
+        args.day_loss_weight != 1.0
+        or args.night_loss_weight != 1.0
+        or args.tunnel_loss_weight != 1.0
+    ):
         scene_loss_weights_by_id = {
             0: float(args.day_loss_weight),
             1: float(args.night_loss_weight),
+            2: float(args.tunnel_loss_weight),
         }
+
+    def _build_target_map(per_scene: list, global_default: float):
+        if all(v is None for v in per_scene):
+            return None
+        return {
+            scene_id: (float(v) if v is not None else float(global_default))
+            for scene_id, v in enumerate(per_scene)
+        }
+
+    vif_target_by_scene = _build_target_map(
+        [args.vif_target_day, args.vif_target_night, args.vif_target_tunnel],
+        args.vif_target,
+    )
+    unique_target_by_scene = _build_target_map(
+        [args.unique_target_day, args.unique_target_night, args.unique_target_tunnel],
+        args.unique_target,
+    )
+
     if args.scene_aware_train:
         print("Scene-aware training: ON (per-scene ISP non-diff knobs)")
     if args.balance_scenes:
         print("Scene-balanced sampler: ON")
     if scene_loss_weights_by_id is not None:
-        print(f"Scene loss weights: day={args.day_loss_weight}  night={args.night_loss_weight}")
+        print(
+            f"Scene loss weights: day={args.day_loss_weight}  "
+            f"night={args.night_loss_weight}  tunnel={args.tunnel_loss_weight}"
+        )
+    if vif_target_by_scene is not None:
+        print(f"VIF floor targets per scene: {vif_target_by_scene}")
+    if unique_target_by_scene is not None:
+        print(f"UNIQUE floor targets per scene: {unique_target_by_scene}")
 
     best_val_loss = float("inf")
     best_composite = float("-inf")
@@ -727,9 +818,10 @@ def main():
             f"gain={args.isp_reg_gain_scale}  "
             f"eps_log={args.isp_reg_eps_log_scale}"
         )
-    if args.vif_guard_ratio > 0.0:
+    if args.vif_guard_ratio > 0.0 or args.vif_min_per_scene > 0.0:
         print(
             f"VIF-guarded composite selection: ratio={args.vif_guard_ratio}  "
+            f"abs_min_per_scene={args.vif_min_per_scene}  "
             f"penalty={args.vif_guard_penalty}"
         )
 
@@ -825,6 +917,8 @@ def main():
                 isp_reg_eps_log_scale=args.isp_reg_eps_log_scale,
                 scene_params_by_id=scene_params_by_id,
                 scene_loss_weights_by_id=scene_loss_weights_by_id,
+                vif_target_by_scene=vif_target_by_scene,
+                unique_target_by_scene=unique_target_by_scene,
             )
 
             if not math.isfinite(metrics["loss"]):
@@ -969,6 +1063,7 @@ def main():
                         baseline=baseline,
                         ratio=args.vif_guard_ratio,
                         penalty=args.vif_guard_penalty,
+                        absolute_min=args.vif_min_per_scene,
                     )
                 else:
                     val_composite_terms = None
@@ -1024,7 +1119,7 @@ def main():
                         chosen_value = val_loss
                         chosen_name = "val_loss"
                     else:
-                        if args.vif_guard_ratio > 0.0:
+                        if args.vif_guard_ratio > 0.0 or args.vif_min_per_scene > 0.0:
                             is_best = guarded_is_best
                             chosen_value = val_guarded_composite
                             chosen_name = "guarded_composite"

@@ -1,0 +1,49 @@
+{
+  "variant": "e2e",
+  "e2e_checkpoint": "/content/ISP/artifacts/checkpoints/e2e_quality/e2e_best.pth",
+  "warm_checkpoint": null,
+  "optuna_best_json": null,
+  "device": "cuda",
+  "scenes": [
+    "day"
+  ],
+  "metric_stride": 1,
+  "compute_iqa": true,
+  "structural_overrides": {},
+  "scene_variant_overrides": {
+    "day": {}
+  },
+  "scene_render": {
+    "day": {
+      "scene": "day",
+      "output_yuv": "/content/full_video_eval_outputs/e2e/videos/day_e2e.yuv",
+      "render_num_frames": 331,
+      "render_seconds": 138.687004748,
+      "render_fps": 2.3866691807313933,
+      "mode": "e2e"
+    }
+  },
+  "scene_metrics": {
+    "day": {
+      "scene": "day",
+      "num_frames": 331,
+      "metric_stride": 1,
+      "l1_y": 0.061258815971746185,
+      "l1_uv": 0.03902686638279264,
+      "vif": 0.648075195237589,
+      "nrqm": 6.154997201844645,
+      "unique": 0.8125787724901182,
+      "metric_seconds": 1736.122865283,
+      "composite": 1.534434235392502
+    }
+  },
+  "overall_metrics": {
+    "num_frames": 331,
+    "l1_y": 0.061258815971746185,
+    "l1_uv": 0.03902686638279264,
+    "vif": 0.648075195237589,
+    "nrqm": 6.154997201844645,
+    "unique": 0.8125787724901182,
+    "composite": 1.534434235392502
+  }
+}
