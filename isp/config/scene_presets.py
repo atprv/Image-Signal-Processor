@@ -26,7 +26,18 @@ SCENE_ISP_PARAMS: dict[str, dict[str, float | int]] = {
         "ltm_detail_threshold": 0.4,
         "sharp_amount": 0.8,
     },
-    "tunnel": {},
+    "tunnel": {
+        "denoise_eps": 1e-12,
+        "ltm_a": 0.5,
+        "ltm_detail_gain": 30,
+        "ltm_detail_threshold": 0.35,
+        "hist_target_mean": 0.445,
+        "hist_target_std": 0.162,
+        "post_denoise_radius": 4,
+        "post_denoise_eps": 0.001,
+        "raw_y_full_blend": 0.4,
+        "sharp_amount": 0.3,
+    },
 }
 
 

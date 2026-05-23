@@ -84,4 +84,4 @@ def test_forward_diff_produces_gradients(minimal_config_path):
     assert torch.isfinite(raw_frame.grad).all()
     assert pipeline.ccm.ccm.grad is not None
     assert pipeline.gamma.inv_gamma.grad is not None
-    assert pipeline.saturation_adjust.saturation.grad is not None
+    assert pipeline.rgb2yuv.raw_y_blend.grad is not None

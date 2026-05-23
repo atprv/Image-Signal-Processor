@@ -126,6 +126,8 @@ def compute_quality_loss(
     weights: QualityLossWeights | None = None,
     lambda_uv: float | None = None,
     sample_weights: torch.Tensor | None = None,
+    vif_target_per_sample: torch.Tensor | None = None,
+    unique_target_per_sample: torch.Tensor | None = None,
 ) -> dict[str, torch.Tensor]:
     """
     Differentiable quality-aligned loss.
@@ -143,6 +145,13 @@ def compute_quality_loss(
                     with call sites still passing lambda_uv=...).
         sample_weights: optional [B] scene/sample weights. Used for all
                     per-sample terms and normalized inside the batch.
+        vif_target_per_sample: optional [B] tensor of per-sample VIF floor
+                    targets. If ``None``, ``weights.vif_target`` is
+                    broadcast across the batch. Callers that have per-scene
+                    targets (e.g. ``run_e2e_train`` scene-aware mode) build
+                    this tensor from ``scene_ids`` before the call.
+        unique_target_per_sample: per-sample UNIQUE floor target, same
+                    semantics as ``vif_target_per_sample``.
 
     Returns:
         dict with 'loss' (scalar tensor, with grad) and per-term monitoring
@@ -183,18 +192,28 @@ def compute_quality_loss(
     l1_y_per = F.l1_loss(y_pred, y_ref, reduction="none")
     l1_y = _weighted_mean(l1_y_per, sample_weights)
 
+    def _resolve_target(
+        per_sample: torch.Tensor | None, scalar_default: float, like: torch.Tensor
+    ) -> torch.Tensor:
+        if per_sample is None:
+            return torch.full_like(like, float(scalar_default))
+        t = per_sample.to(device=like.device, dtype=like.dtype).reshape(-1)
+        if t.numel() != like.numel():
+            raise ValueError(f"floor-target tensor length {t.numel()} != batch size {like.numel()}")
+        return t
+
     vif_floor_w = float(w.w_vif_floor)
-    vif_target = float(w.vif_target)
     if vif_floor_w > 0.0:
-        vif_deficit_per = F.relu(vif_target - vif_per).pow(2).to(loss_dtype)
+        vif_target_t = _resolve_target(vif_target_per_sample, w.vif_target, vif_per)
+        vif_deficit_per = F.relu(vif_target_t - vif_per).pow(2).to(loss_dtype)
         vif_floor_term = _weighted_mean(vif_deficit_per, sample_weights)
     else:
         vif_floor_term = vif_val.new_zeros(())
 
     unique_floor_w = float(w.w_unique_floor)
-    unique_target = float(w.unique_target)
     if unique_floor_w > 0.0:
-        unique_deficit_per = F.relu(unique_target - unique_per).pow(2).to(loss_dtype)
+        unique_target_t = _resolve_target(unique_target_per_sample, w.unique_target, unique_per)
+        unique_deficit_per = F.relu(unique_target_t - unique_per).pow(2).to(loss_dtype)
         unique_floor_term = _weighted_mean(unique_deficit_per, sample_weights)
     else:
         unique_floor_term = unique_val.new_zeros(())

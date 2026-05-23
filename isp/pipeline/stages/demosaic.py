@@ -8,8 +8,19 @@ class Demosaic(nn.Module):
     Demosaic a Bayer image with the Malvar-He-Cutler algorithm.
     """
 
-    def __init__(self):
+    def __init__(self, color_smoothing_radius: int = 1):
+        """
+        Args:
+            color_smoothing_radius: Half-width of the colour-difference
+                box blur applied after Malvar-He-Cutler demosaicing. A
+                value of ``1`` corresponds to a 3x3 box; ``0`` disables
+                the smoothing entirely.
+        """
         super().__init__()
+
+        if color_smoothing_radius < 0:
+            raise ValueError(f"color_smoothing_radius must be >= 0, got {color_smoothing_radius}")
+        self.color_smoothing_radius = int(color_smoothing_radius)
 
         G_at_RB = (
             torch.tensor(
@@ -79,8 +90,16 @@ class Demosaic(nn.Module):
 
         self.register_buffer("batched_kernels", batched_kernels)
         self._mask_cache: dict[
-            tuple[int, int, torch.device, torch.dtype], tuple[torch.Tensor, ...]
+            tuple[int, int, torch.device, torch.dtype],
+            tuple[torch.Tensor, ...],
         ] = {}
+
+        if self.color_smoothing_radius > 0:
+            cd_ks = 2 * self.color_smoothing_radius + 1
+            cd_kernel = torch.ones(1, 1, cd_ks, cd_ks, dtype=torch.float32) / (cd_ks * cd_ks)
+            self.register_buffer("color_diff_kernel", cd_kernel)
+        else:
+            self.color_diff_kernel = None
 
     @staticmethod
     def _is_compiling() -> bool:
@@ -165,5 +184,28 @@ class Demosaic(nn.Module):
         G = (m_R + m_B) * G_interp + (m_Gr + m_Gb) * x
         B = m_B * x + m_Gb * R_g_r + m_Gr * R_g_b + m_R * R_b
 
+        if self.color_smoothing_radius > 0 and self.color_diff_kernel is not None:
+            R, B = self._smooth_color_diffs(R, G, B)
+
         rgb = torch.stack([R, G, B], dim=-1)
         return torch.clamp(rgb, 0.0, 1.0)
+
+    def _smooth_color_diffs(
+        self, R: torch.Tensor, G: torch.Tensor, B: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        Smooth the ``R - G`` and ``B - G`` colour differences with the
+        registered box kernel and return the reconstructed
+        ``(R_smooth, B_smooth)`` planes. ``G`` is returned unchanged by
+        the caller because all luminance / detail is preserved there.
+        """
+        r = self.color_smoothing_radius
+        cd_kernel = self.color_diff_kernel.to(device=R.device, dtype=R.dtype)
+
+        diffs = torch.stack([R - G, B - G], dim=0).unsqueeze(0)
+        diffs_padded = F.pad(diffs, (r, r, r, r), mode="reflect")
+        kernel = cd_kernel.expand(2, 1, -1, -1).contiguous()
+        smoothed = F.conv2d(diffs_padded, kernel, groups=2).squeeze(0)
+        R_smooth = G + smoothed[0]
+        B_smooth = G + smoothed[1]
+        return R_smooth, B_smooth

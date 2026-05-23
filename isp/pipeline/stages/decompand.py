@@ -7,6 +7,8 @@ class DecompandBlackLevel(nn.Module):
     Decompand a 12-bit frame, subtract black level, and normalize to [0, 1].
     """
 
+    BLACK_PEDESTAL: float = 16.0
+
     def __init__(self, decompand_config: dict):
         """
         Args:
@@ -46,7 +48,8 @@ class DecompandBlackLevel(nn.Module):
             raise ValueError(f"Expected positive white level, got {white_level}")
 
         output_scale = float(0xFFFFFF)
-        lut_full = (lut_full - black_level) / output_scale
+        effective_offset = black_level - DecompandBlackLevel.BLACK_PEDESTAL
+        lut_full = (lut_full - effective_offset) / output_scale
 
         self.register_buffer("lut", lut_full)
         self.register_buffer(

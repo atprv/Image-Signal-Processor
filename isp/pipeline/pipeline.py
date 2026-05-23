@@ -14,7 +14,6 @@ from .stages.ltm import LTM
 from .stages.post_gamma_denoise import PostGammaDenoise
 from .stages.raw_green_extract import RawGreenExtract
 from .stages.rgb2yuv import RGBtoYUV
-from .stages.saturation import SaturationAdjust
 from .stages.sharpening import Sharpening
 
 
@@ -41,7 +40,6 @@ class ISPPipeline(nn.Module):
         "hist_target_std": 0.0,
         "sharp_amount": 0.0,
         "sharp_threshold": 0.01,
-        "saturation": 1.0,
         "raw_y_blend": 0.0,
         "raw_y_full_blend": 0.0,
         "post_denoise_eps": 0.005,
@@ -71,7 +69,6 @@ class ISPPipeline(nn.Module):
             "denoise_eps",
             "sharp_amount",
             "sharp_threshold",
-            "saturation",
             "ltm_detail_gain",
             "ltm_detail_threshold",
             "post_denoise_eps",
@@ -95,7 +92,13 @@ class ISPPipeline(nn.Module):
             if value is not None and not -tol <= float(value) <= 1.0 + tol:
                 raise ValueError(f"{key} must be in [0, 1], got {value}")
 
-        for key in ["denoise_radius", "ltm_radius", "raw_y_blur_radius", "post_denoise_radius"]:
+        for key in [
+            "denoise_radius",
+            "ltm_radius",
+            "raw_y_blur_radius",
+            "post_denoise_radius",
+            "color_smoothing_radius",
+        ]:
             value = params.get(key)
             if value is not None and int(value) < 0:
                 raise ValueError(f"{key} must be >= 0, got {value}")
@@ -185,7 +188,6 @@ class ISPPipeline(nn.Module):
             "ltm_detail_threshold",
             "sharp_amount",
             "sharp_threshold",
-            "saturation",
             "post_denoise_eps",
         ):
             value = _read_scalar(key)
@@ -293,11 +295,6 @@ class ISPPipeline(nn.Module):
                 fallback=float(self.params["sharp_threshold"]),
                 min_value=0.0,
             )
-            _project_scalar_(
-                self.saturation_adjust.saturation,
-                fallback=float(self.params["saturation"]),
-                min_value=0.0,
-            )
 
             _project_scalar_(
                 self.rgb2yuv.raw_y_blend,
@@ -339,12 +336,13 @@ class ISPPipeline(nn.Module):
                 - sharp_amount: Sharpening strength
                 - sharp_radius: Sharpening blur sigma
                 - sharp_threshold: Sharpening detail threshold
-                - saturation: Saturation scaling factor
                 - raw_y_blend: RAW detail blend into Y
                 - raw_y_blur_radius: Blur radius for RAW Y blending
                 - raw_y_full_blend: Full RAW blend into Y
                 - post_denoise_radius: Post-gamma denoise radius
                 - post_denoise_eps: Post-gamma denoise epsilon
+                - color_smoothing_radius: Post-demosaic colour-difference
+                  smoothing radius. 0 disables the step.
         """
         super().__init__()
 
@@ -376,12 +374,12 @@ class ISPPipeline(nn.Module):
             "sharp_amount": 0.0,
             "sharp_radius": 1.0,
             "sharp_threshold": 0.01,
-            "saturation": 1.0,
             "raw_y_blend": 0.0,
             "raw_y_blur_radius": 8,
             "raw_y_full_blend": 0.0,
             "post_denoise_radius": 0,
             "post_denoise_eps": 0.005,
+            "color_smoothing_radius": 1,
         }
 
         self.params = {**defaults, **params}
@@ -399,7 +397,9 @@ class ISPPipeline(nn.Module):
             eps=awb_eps_norm,
         )
 
-        self.demosaic = Demosaic()
+        self.demosaic = Demosaic(
+            color_smoothing_radius=int(self.params["color_smoothing_radius"]),
+        )
 
         self.ccm = CCM(config["ccm"])
 
@@ -423,8 +423,6 @@ class ISPPipeline(nn.Module):
         self.post_denoise = PostGammaDenoise(
             radius=self.params["post_denoise_radius"], eps=self.params["post_denoise_eps"]
         )
-
-        self.saturation_adjust = SaturationAdjust(saturation=self.params["saturation"])
 
         self.sharpening = Sharpening(
             amount=self.params["sharp_amount"],
@@ -482,7 +480,6 @@ class ISPPipeline(nn.Module):
         x = self.gamma(x)
         x = self.hist_norm(x)
         x = self.post_denoise(x)
-        x = self.saturation_adjust(x)
 
         if raw_green is not None:
             raw_green = raw_green.clamp(min=1e-6, max=1.0).pow(self.gamma.inv_gamma)
@@ -528,7 +525,6 @@ class ISPPipeline(nn.Module):
         return {
             "ccm_matrix": self.ccm.ccm.detach().cpu().T.tolist(),
             "gamma": 1.0 / self.gamma.inv_gamma.detach().cpu().item(),
-            "saturation": float(self.saturation_adjust.saturation.item()),
             "awb_max_gain": float(self.awb.max_gain.item()),
             "awb_lum_mask_low": self.awb.lum_mask_low,
             "awb_lum_mask_high": self.awb.lum_mask_high,
@@ -552,6 +548,7 @@ class ISPPipeline(nn.Module):
             "raw_y_full_blend": self.params["raw_y_full_blend"],
             "post_denoise_radius": self.post_denoise.radius,
             "post_denoise_eps": float(self.post_denoise.eps.item()),
+            "color_smoothing_radius": int(self.demosaic.color_smoothing_radius),
         }
 
     def set_params(self, **kwargs):
@@ -567,8 +564,6 @@ class ISPPipeline(nn.Module):
             self.ccm.ccm.data.copy_(mat)
         if "gamma" in kwargs:
             self.gamma.inv_gamma.data.fill_(1.0 / kwargs["gamma"])
-        if "saturation" in kwargs:
-            self.saturation_adjust.saturation.data.fill_(kwargs["saturation"])
 
         if "awb_max_gain" in kwargs:
             self.awb.max_gain.data.fill_(kwargs["awb_max_gain"])
@@ -667,6 +662,18 @@ class ISPPipeline(nn.Module):
                 self.post_denoise.register_buffer("box_h", box_1d)
                 self.post_denoise.register_buffer("box_v", box_1d.transpose(2, 3))
 
+        if "color_smoothing_radius" in kwargs:
+            r = int(kwargs["color_smoothing_radius"])
+            self.demosaic.color_smoothing_radius = r
+            if r > 0:
+                cd_ks = 2 * r + 1
+                cd_kernel = torch.ones(
+                    1, 1, cd_ks, cd_ks, dtype=torch.float32, device=self.device
+                ) / (cd_ks * cd_ks)
+                self.demosaic.register_buffer("color_diff_kernel", cd_kernel)
+            else:
+                self.demosaic.color_diff_kernel = None
+
     def get_pipeline_info(self) -> dict:
         """
         Return pipeline configuration details.
@@ -688,7 +695,6 @@ class ISPPipeline(nn.Module):
                 "GammaCorrection",
                 "HistogramNormalization",
                 "PostGammaDenoise",
-                "SaturationAdjust",
                 "Sharpening",
                 "RGBtoYUV",
             ],

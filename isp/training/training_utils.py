@@ -464,6 +464,8 @@ def e2e_train_step(
     isp_reg_eps_log_scale: float = 1.0,
     scene_params_by_id: dict[int, dict] | None = None,
     scene_loss_weights_by_id: dict[int, float] | None = None,
+    vif_target_by_scene: dict[int, float] | None = None,
+    unique_target_by_scene: dict[int, float] | None = None,
 ) -> dict[str, float | None]:
     """
     Run one E2E optimization step where gradients reach both ISP and CNN.
@@ -481,6 +483,11 @@ def e2e_train_step(
         scene_params_by_id: optional full per-scene ISP knob dicts keyed by
                    scene_id. Trainable params are preserved.
         scene_loss_weights_by_id: optional loss weights keyed by scene_id.
+        vif_target_by_scene: optional dict mapping scene_id to VIF floor
+                   target. If provided, the loss uses per-sample VIF
+                   targets instead of the global ``vif_target`` scalar.
+        unique_target_by_scene: same semantics as ``vif_target_by_scene``
+                   for the UNIQUE floor target.
 
     Returns:
         Dict with unified keys across both loss types. Quality-only metrics
@@ -524,6 +531,26 @@ def e2e_train_step(
                 torch.full_like(sample_weights, float(weight)),
                 sample_weights,
             )
+
+    def _per_sample_target(
+        target_by_scene: dict[int, float] | None, fallback: float
+    ) -> torch.Tensor | None:
+        """Build a [B] tensor of per-sample floor targets, or None."""
+        if target_by_scene is None or scene_ids is None:
+            return None
+        target = torch.full(
+            (scene_ids.shape[0],),
+            float(fallback),
+            device=device,
+            dtype=torch.float32,
+        )
+        for scene_id, value in target_by_scene.items():
+            target = torch.where(
+                scene_ids == int(scene_id),
+                torch.full_like(target, float(value)),
+                target,
+            )
+        return target
 
     def _scalar(v):
         if v is None:
@@ -578,6 +605,20 @@ def e2e_train_step(
                     lambda_uv=lambda_uv,
                 )
             else:
+                vif_target_i = None
+                unique_target_i = None
+                if vif_target_by_scene is not None:
+                    vif_target_i = torch.tensor(
+                        [float(vif_target_by_scene.get(scene_id, w.vif_target))],
+                        device=device,
+                        dtype=torch.float32,
+                    )
+                if unique_target_by_scene is not None:
+                    unique_target_i = torch.tensor(
+                        [float(unique_target_by_scene.get(scene_id, w.unique_target))],
+                        device=device,
+                        dtype=torch.float32,
+                    )
                 loss_dict_i = compute_quality_loss(
                     raw_batch=outputs_i["raw_12bit"],
                     y_pred=outputs_i["y_pred"],
@@ -588,6 +629,8 @@ def e2e_train_step(
                     weights=w,
                     lambda_uv=None,
                     sample_weights=None,
+                    vif_target_per_sample=vif_target_i,
+                    unique_target_per_sample=unique_target_i,
                 )
             scale = (
                 sample_weights[batch_index] / total_weight
@@ -616,6 +659,14 @@ def e2e_train_step(
                 lambda_uv=lambda_uv,
             )
         else:
+            vif_target_per_sample = _per_sample_target(
+                vif_target_by_scene,
+                w.vif_target,
+            )
+            unique_target_per_sample = _per_sample_target(
+                unique_target_by_scene,
+                w.unique_target,
+            )
             loss_dict = compute_quality_loss(
                 raw_batch=outputs["raw_12bit"],
                 y_pred=outputs["y_pred"],
@@ -626,6 +677,8 @@ def e2e_train_step(
                 weights=w,
                 lambda_uv=None,
                 sample_weights=sample_weights,
+                vif_target_per_sample=vif_target_per_sample,
+                unique_target_per_sample=unique_target_per_sample,
             )
 
         loss = loss_dict["loss"]
