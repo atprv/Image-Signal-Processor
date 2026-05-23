@@ -51,6 +51,7 @@ KNOB_SPECS: tuple[KnobSpec, ...] = (
     ("post_denoise_radius", "int", 0, 6, False),
     ("sharp_radius", "choice", (0.5, 1.0, 1.5, 2.0, 2.5, 3.0), None, False),
     ("raw_y_blur_radius", "int", 1, 16, False),
+    ("color_smoothing_radius", "int", 0, 2, False),
 )
 
 KNOB_NAMES: tuple[str, ...] = tuple(spec[0] for spec in KNOB_SPECS)

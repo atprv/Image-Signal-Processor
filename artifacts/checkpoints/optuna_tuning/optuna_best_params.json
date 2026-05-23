@@ -1,51 +1,53 @@
 {
-  "study_name": "isp_knobs",
-  "best_trial": 98,
-  "best_value": 1.9371970562162102,
+  "study_name": "isp_knobs_discrete_v2",
+  "best_trial": 65,
+  "best_value": 1.9230109143684715,
   "best_params": {
-    "denoise_radius": 4,
-    "ltm_radius": 10,
+    "denoise_radius": 3,
+    "ltm_radius": 14,
     "ltm_downsample": 0.25,
     "post_denoise_radius": 0,
-    "sharp_radius": 1.0,
-    "raw_y_blur_radius": 3
+    "sharp_radius": 1.5,
+    "raw_y_blur_radius": 8,
+    "color_smoothing_radius": 1
   },
   "best_user_attrs": {
-    "avg_composite": 1.9371970562162102,
-    "avg_composite_baseline_metric": 1.9371970562162102,
-    "avg_nrqm": 8.019906123479208,
-    "avg_unique": 1.263214518626531,
-    "avg_vif": 0.714135358730952,
+    "avg_composite": 1.9230109143684715,
+    "avg_composite_baseline_metric": 1.9230109143684715,
+    "avg_nrqm": 7.688375115394592,
+    "avg_unique": 1.362433907389641,
+    "avg_vif": 0.7000292211771011,
     "knobs": {
-      "denoise_radius": 4,
-      "ltm_radius": 10,
+      "denoise_radius": 3,
+      "ltm_radius": 14,
       "ltm_downsample": 0.25,
       "post_denoise_radius": 0,
-      "sharp_radius": 1.0,
-      "raw_y_blur_radius": 3
+      "sharp_radius": 1.5,
+      "raw_y_blur_radius": 8,
+      "color_smoothing_radius": 1
     },
     "per_scene": {
       "day": {
-        "vif": 0.5272783637046814,
-        "nrqm": 7.745349089304606,
-        "unique": 0.9539613922437032,
-        "l1_y": 0.08075250933567683,
-        "l1_uv": 0.02818310757478078,
-        "composite": 1.6198000853959125,
-        "vif_term": 0.5272783637046814,
-        "a_nrqm_term": 0.7745349089304607,
-        "b_unique_term": 0.31798681276077034
+        "vif": 0.5407935798168182,
+        "nrqm": 7.173831605911255,
+        "unique": 0.9625297963619233,
+        "l1_y": 0.06418897099792957,
+        "l1_uv": 0.036237922683358195,
+        "composite": 1.5790196850186526,
+        "vif_term": 0.5407935798168182,
+        "a_nrqm_term": 0.7173831605911256,
+        "b_unique_term": 0.32084294461070895
       },
       "night": {
-        "vif": 0.9009923537572225,
-        "nrqm": 8.294463157653809,
-        "unique": 1.5724676450093586,
-        "l1_y": 0.21833870311578116,
-        "l1_uv": 0.025620702654123306,
-        "composite": 2.254594027036508,
-        "vif_term": 0.9009923537572225,
-        "a_nrqm_term": 0.8294463157653809,
-        "b_unique_term": 0.5241553575139045
+        "vif": 0.859264862537384,
+        "nrqm": 8.20291862487793,
+        "unique": 1.7623380184173585,
+        "l1_y": 0.194418703019619,
+        "l1_uv": 0.03195912539958954,
+        "composite": 2.2670021437182903,
+        "vif_term": 0.859264862537384,
+        "a_nrqm_term": 0.820291862487793,
+        "b_unique_term": 0.5874454186931133
       }
     }
   },
@@ -93,17 +95,24 @@
       "low": 1,
       "high": 16,
       "log": false
+    },
+    "color_smoothing_radius": {
+      "kind": "int",
+      "low": 0,
+      "high": 2,
+      "log": false
     }
   },
   "objective": "mean_over_scenes(VIF_norm + a*NRQM_norm + b*UNIQUE_norm) with the residual CNN frozen, the structural knobs sampled (no per-scene baseline), and the trained ISP weight tensors loaded from --ckpt.",
   "ckpt": "/content/ISP/artifacts/checkpoints/e2e_quality/e2e_best.pth",
   "construction_kwargs": {
-    "denoise_radius": 4,
-    "ltm_radius": 10,
+    "denoise_radius": 3,
+    "ltm_radius": 14,
     "ltm_downsample": 0.25,
     "post_denoise_radius": 0,
-    "sharp_radius": 1.0,
-    "raw_y_blur_radius": 3
+    "sharp_radius": 1.5,
+    "raw_y_blur_radius": 8,
+    "color_smoothing_radius": 1
   },
   "diff_trained_state_keys": [
     "awb.lum_mask_high",
