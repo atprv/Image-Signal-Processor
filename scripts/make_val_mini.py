@@ -12,6 +12,19 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def uniform_subsample(seq: list, n: int) -> list:
+    """Pick ``n`` items from ``seq`` at uniformly spaced positions.
+
+    Preserves ordering. If ``n >= len(seq)``, returns ``seq`` unchanged.
+    """
+    if n <= 0:
+        raise ValueError(f"n must be >= 1, got {n}")
+    m = len(seq)
+    if n >= m:
+        return list(seq)
+    return [seq[(i * (m - 1)) // (n - 1)] for i in range(n)] if n > 1 else [seq[0]]
+
+
 def raw_frame_size(width: int, height: int) -> int:
     return width * height * 2
 
@@ -49,6 +62,12 @@ def main():
     parser.add_argument("--config", default="data/imx623.toml")
     parser.add_argument("--out-splits", default="dataset/splits_mini.json")
     parser.add_argument("--data-dir", default="data", help="Where to write *_val_mini.* files")
+    parser.add_argument(
+        "--frames-per-scene",
+        type=int,
+        default=None,
+        help="Subsample N frames uniformly per scene. Default: keep every val frame.",
+    )
     args = parser.parse_args()
 
     splits_path = ROOT / args.splits
@@ -86,6 +105,8 @@ def main():
         src_raw = ROOT / item["raw_path"].replace("\\", "/")
         src_yuv = ROOT / item["yuv_path"].replace("\\", "/")
         indices = list(item["frame_indices"])
+        if args.frames_per_scene is not None:
+            indices = uniform_subsample(indices, args.frames_per_scene)
         n = len(indices)
 
         dst_raw = data_dir / f"{scene}_val_mini.bin"
