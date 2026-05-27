@@ -1,0 +1,128 @@
+{
+  "study_name": "isp_knobs_discrete_v2",
+  "best_trial": 4,
+  "best_value": 1.6147709917649626,
+  "best_params": {
+    "denoise_radius": 2,
+    "ltm_radius": 7,
+    "ltm_downsample": 0.25,
+    "post_denoise_radius": 0,
+    "sharp_radius": 1.5,
+    "raw_y_blur_radius": 14,
+    "color_smoothing_radius": 2
+  },
+  "best_user_attrs": {
+    "avg_composite": 1.6147709917649626,
+    "avg_composite_baseline_metric": 1.6147709917649626,
+    "avg_nrqm": 7.830634450912476,
+    "avg_unique": 0.47768372464925046,
+    "avg_vif": 0.6724796384572982,
+    "per_scene": {
+      "day": {
+        "vif": 0.535288667678833,
+        "nrqm": 7.3017500877380375,
+        "unique": 0.8431590914726257,
+        "composite": 1.546516706943512
+      },
+      "night": {
+        "vif": 0.8096706092357635,
+        "nrqm": 8.359518814086915,
+        "unique": 0.11220835782587528,
+        "composite": 1.6830252765864133
+      }
+    },
+    "knobs": {
+      "denoise_radius": 2,
+      "ltm_radius": 7,
+      "ltm_downsample": 0.25,
+      "post_denoise_radius": 0,
+      "sharp_radius": 1.5,
+      "raw_y_blur_radius": 14,
+      "color_smoothing_radius": 2
+    }
+  },
+  "search_ranges": {
+    "denoise_radius": {
+      "kind": "int",
+      "low": 1,
+      "high": 4,
+      "log": false
+    },
+    "ltm_radius": {
+      "kind": "int",
+      "low": 4,
+      "high": 16,
+      "log": false
+    },
+    "ltm_downsample": {
+      "kind": "choice",
+      "choices": [
+        0.25,
+        0.5,
+        0.75,
+        1.0
+      ]
+    },
+    "post_denoise_radius": {
+      "kind": "int",
+      "low": 0,
+      "high": 6,
+      "log": false
+    },
+    "sharp_radius": {
+      "kind": "choice",
+      "choices": [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0
+      ]
+    },
+    "raw_y_blur_radius": {
+      "kind": "int",
+      "low": 1,
+      "high": 16,
+      "log": false
+    },
+    "color_smoothing_radius": {
+      "kind": "int",
+      "low": 0,
+      "high": 2,
+      "log": false
+    }
+  },
+  "objective": "unconstrained: max avg_composite ignoring guards (for diploma table comparison)",
+  "ckpt": "/content/ISP/artifacts/checkpoints/e2e_quality/e2e_best.pth",
+  "construction_kwargs": {
+    "denoise_radius": 2,
+    "ltm_radius": 7,
+    "ltm_downsample": 0.25,
+    "post_denoise_radius": 0,
+    "sharp_radius": 1.5,
+    "raw_y_blur_radius": 14,
+    "color_smoothing_radius": 2
+  },
+  "diff_trained_state_keys": [
+    "awb.lum_mask_high",
+    "awb.lum_mask_low",
+    "awb.max_gain",
+    "ccm.ccm",
+    "denoise.log_eps",
+    "gamma.inv_gamma",
+    "hist_norm.target_mean",
+    "hist_norm.target_std",
+    "ltm.a",
+    "ltm.b",
+    "ltm.detail_gain",
+    "ltm.detail_threshold",
+    "ltm.log_eps",
+    "ltm.target_mean",
+    "post_denoise.log_eps",
+    "rgb2yuv.raw_y_blend",
+    "rgb2yuv.raw_y_full_blend",
+    "sharpening.amount",
+    "sharpening.threshold"
+  ]
+}

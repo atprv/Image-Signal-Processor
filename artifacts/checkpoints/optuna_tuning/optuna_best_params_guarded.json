@@ -1,72 +1,44 @@
 {
   "study_name": "isp_knobs_discrete_v2",
-  "selection_rule": "best objective among completed trials with per-scene VIF >= 0.6 on scenes=['day', 'night'].",
-  "best_trial": 35,
-  "best_value": 1.8996456158208073,
+  "best_trial": 58,
+  "best_value": 1.595073436293751,
   "best_params": {
     "denoise_radius": 3,
-    "ltm_radius": 9,
-    "ltm_downsample": 0.5,
+    "ltm_radius": 8,
+    "ltm_downsample": 0.75,
     "post_denoise_radius": 0,
-    "sharp_radius": 2.0,
-    "raw_y_blur_radius": 10,
-    "color_smoothing_radius": 0
+    "sharp_radius": 3.0,
+    "raw_y_blur_radius": 5,
+    "color_smoothing_radius": 2
   },
   "best_user_attrs": {
-    "knobs": {
-      "denoise_radius": 3,
-      "ltm_radius": 9,
-      "ltm_downsample": 0.5,
-      "post_denoise_radius": 0,
-      "sharp_radius": 2.0,
-      "raw_y_blur_radius": 10,
-      "color_smoothing_radius": 0
-    },
+    "avg_composite": 1.595073436293751,
+    "avg_composite_baseline_metric": 1.595073436293751,
+    "avg_nrqm": 7.20126748085022,
+    "avg_unique": 0.2940752821974456,
+    "avg_vif": 0.7769215941429138,
     "per_scene": {
       "day": {
-        "vif": 0.6480616450309753,
-        "nrqm": 6.610810708999634,
-        "unique": 0.8199368119239807,
-        "l1_y": 0.06081001050770283,
-        "l1_uv": 0.035220513865351674,
-        "composite": 1.582454713259995,
-        "vif_term": 0.6480616450309753,
-        "a_nrqm_term": 0.6610810708999635,
-        "b_unique_term": 0.27331199732905626
+        "vif": 0.705050015449524,
+        "nrqm": 6.487710857391358,
+        "unique": 0.5226552456617355,
+        "composite": 1.5280395164092382
       },
       "night": {
-        "vif": 0.9480741560459137,
-        "nrqm": 7.866949653625488,
-        "unique": 1.446203637123108,
-        "l1_y": 0.21923788338899614,
-        "l1_uv": 0.03254726715385914,
-        "composite": 2.216836518381619,
-        "vif_term": 0.9480741560459137,
-        "a_nrqm_term": 0.7866949653625488,
-        "b_unique_term": 0.4820673969731569
+        "vif": 0.8487931728363037,
+        "nrqm": 7.914824104309082,
+        "unique": 0.06549531873315573,
+        "composite": 1.6621073561782638
       }
     },
-    "avg_composite": 1.8996456158208073,
-    "avg_vif": 0.7980679005384446,
-    "avg_nrqm": 7.238880181312561,
-    "avg_unique": 1.1330702245235442,
-    "avg_composite_baseline_metric": 1.8996456158208073
-  },
-  "guard": {
-    "absolute_min": 0.6,
-    "guarded_scenes": [
-      "day",
-      "night"
-    ],
-    "feasible_trials": 26,
-    "total_completed_trials": 100
-  },
-  "unconstrained_winner": {
-    "trial": 65,
-    "objective": 1.9230109143684715,
-    "per_scene_vif": {
-      "day": 0.5407935798168182,
-      "night": 0.859264862537384
+    "knobs": {
+      "denoise_radius": 3,
+      "ltm_radius": 8,
+      "ltm_downsample": 0.75,
+      "post_denoise_radius": 0,
+      "sharp_radius": 3.0,
+      "raw_y_blur_radius": 5,
+      "color_smoothing_radius": 2
     }
   },
   "search_ranges": {
@@ -121,16 +93,16 @@
       "log": false
     }
   },
-  "objective": "mean_over_scenes(VIF_norm + a*NRQM_norm + b*UNIQUE_norm) with the residual CNN frozen, the structural knobs sampled (no per-scene baseline), and the trained ISP weight tensors loaded from --ckpt.",
+  "objective": "strict: max avg_composite under VIF>=0.6 AND UNIQUE>0 on ALL scenes (day, night). Picked manually from trials.csv.",
   "ckpt": "/content/ISP/artifacts/checkpoints/e2e_quality/e2e_best.pth",
   "construction_kwargs": {
     "denoise_radius": 3,
-    "ltm_radius": 9,
-    "ltm_downsample": 0.5,
+    "ltm_radius": 8,
+    "ltm_downsample": 0.75,
     "post_denoise_radius": 0,
-    "sharp_radius": 2.0,
-    "raw_y_blur_radius": 10,
-    "color_smoothing_radius": 0
+    "sharp_radius": 3.0,
+    "raw_y_blur_radius": 5,
+    "color_smoothing_radius": 2
   },
   "diff_trained_state_keys": [
     "awb.lum_mask_high",
