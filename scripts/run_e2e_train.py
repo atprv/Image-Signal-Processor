@@ -19,6 +19,7 @@ import torch
 from torch.optim import Adam
 from tqdm import tqdm
 
+from isp.config.baseline_overrides import load_baseline_overrides
 from isp.config.config_reader import read_config
 from isp.data.dataset_utils import create_dataloader
 from isp.evaluation.baseline_io import load_e2e_minival_baseline
@@ -230,6 +231,24 @@ def parse_args():
         "per-scene asymmetry into the training objective.",
     )
     p.add_argument(
+        "--l1-uv-max-per-scene",
+        type=float,
+        default=0.0,
+    )
+    p.add_argument(
+        "--l1-uv-guard-penalty",
+        type=float,
+        default=10.0,
+        help="Penalty coefficient for L1_UV guard violations.",
+    )
+    p.add_argument(
+        "--baseline-overrides",
+        type=str,
+        default=None,
+        help="Optional JSON with kwargs overriding ISPPipeline construction "
+        "parameters. Applied alongside scene presets.",
+    )
+    p.add_argument(
         "--norm-weights",
         default="artifacts/baselines/norm_weights.json",
         help="JSON file with frozen ranges/weights for the composite score. "
@@ -249,6 +268,20 @@ def parse_args():
     p.add_argument(
         "--checkpoint-every", type=int, default=10, help="Save periodic checkpoint every N epochs"
     )
+    p.add_argument(
+        "--preview-every",
+        type=int,
+        default=0,
+        help="Render a visual preview every N epochs (0 disables). When >0, "
+        "after each Nth eval epoch the script renders the first RAW frame of "
+        "each scene through current ISP+CNN and saves a 3-up PNG strip to "
+        "<output-dir>/preview_epoch_{NN}.png. Requires "
+        "--preview-day-raw / --preview-night-raw / --preview-tunnel-raw to "
+        "point at the RAW .bin files (full or extracted first-frame).",
+    )
+    p.add_argument("--preview-day-raw", type=str, default=None)
+    p.add_argument("--preview-night-raw", type=str, default=None)
+    p.add_argument("--preview-tunnel-raw", type=str, default=None)
     p.add_argument(
         "--max-train-batches", type=int, default=None, help="For dry run: limit batches per epoch"
     )
@@ -281,16 +314,7 @@ def compute_vif_guarded_score(
 ) -> tuple[float, float]:
     """
     Penalize composite scores that fail the per-scene VIF
-    criterion. Two independent guards, summed:
-
-    * **Ratio guard** (legacy): ``VIF_scene >= ratio * baseline_VIF_scene``.
-      Catches collapse relative to the un-trained ISP baseline.
-
-    * **Absolute-min guard** (new): ``VIF_scene >= absolute_min`` for every
-      scene present in ``eval_results``.
-
-    Returns: ``(guarded, total_violation)``. ``total_violation==0``
-    indicates a fully compliant checkpoint.
+    criterion.
     """
     if ratio <= 0.0 and absolute_min <= 0.0:
         return float(composite), 0.0
@@ -317,9 +341,42 @@ def compute_vif_guarded_score(
     return guarded, violation
 
 
-def make_full_scene_params(config: dict, device: str) -> dict[int, dict]:
+def compute_l1_uv_guarded_score(
+    composite: float,
+    eval_results: dict,
+    threshold: float,
+    penalty: float,
+    scenes: tuple[str, ...] = ("day", "night", "tunnel"),
+) -> tuple[float, float]:
+    """
+    Penalize composite scores. Analogous to the absolute-min
+    VIF guard but enforces an *upper* bound on color drift.
+    """
+    if threshold <= 0.0 or penalty <= 0.0:
+        return float(composite), 0.0
+
+    violation = 0.0
+    for scene in scenes:
+        result = eval_results.get(scene)
+        if result is None:
+            continue
+        l1_uv = result.get("l1_uv")
+        if l1_uv is None:
+            continue
+        violation += max(0.0, float(l1_uv) - float(threshold))
+
+    guarded = float(composite) - float(penalty) * violation
+    return guarded, violation
+
+
+def make_full_scene_params(
+    config: dict,
+    device: str,
+    baseline_overrides: dict | None = None,
+) -> dict[int, dict]:
     """Build full per-scene structural ISP parameter dicts."""
-    default_isp = ISPPipeline(config, device=device)
+    overrides = dict(baseline_overrides or {})
+    default_isp = ISPPipeline(config, device=device, **overrides)
     default_params = dict(default_isp.params)
     scene_name_to_id = {"day": 0, "night": 1, "tunnel": 2}
     full = {}
@@ -409,13 +466,27 @@ def isp_params_sane(params: dict) -> (bool, str):
     return True, ""
 
 
-def build_scene_isp_with_learned(config, device, scene_name: str, learned: dict) -> ISPPipeline:
+def build_scene_isp_with_learned(
+    config,
+    device,
+    scene_name: str,
+    learned: dict,
+    extra_params: dict | None = None,
+) -> ISPPipeline:
     """Build a per-scene ISP for evaluation."""
     scene_params = {
         key: value
         for key, value in ISP_PARAMS.get(scene_name, {}).items()
         if key not in TRAINABLE_ISP_PARAM_KEYS
     }
+    if extra_params:
+        scene_params.update(
+            {
+                key: value
+                for key, value in extra_params.items()
+                if key not in TRAINABLE_ISP_PARAM_KEYS and value is not None
+            }
+        )
     isp = ISPPipeline(config, device=device, **scene_params)
 
     learned_overrides = {
@@ -464,6 +535,60 @@ def run_per_scene_eval(
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     return all_results
+
+
+def render_training_preview(
+    isp,
+    cnn,
+    config: dict,
+    device: str,
+    scene_raw_paths: dict[str, Path],
+    out_path: Path,
+    title: str,
+) -> None:
+    """Render the first RAW frame of each available scene through current
+    ISP + CNN and save a 3-up PNG strip. Used for periodic monitoring
+    during training — call rate controlled by ``--preview-every``.
+    """
+    import sys
+
+    repo_root = Path(__file__).resolve().parents[1]
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from scripts.render_diploma_figures import (
+        read_first_raw_frame,
+        render_with_pipeline,
+        tensor_to_png_rgb,
+    )
+    from scripts.render_preview import annotate_strip, lay_strip
+
+    rgb_per_scene: dict[str, torch.Tensor] = {}
+    isp.eval()
+    if cnn is not None:
+        cnn.eval()
+
+    for scene_name, raw_path in scene_raw_paths.items():
+        if raw_path is None or not Path(raw_path).exists():
+            continue
+        with torch.no_grad():
+            raw = read_first_raw_frame(Path(raw_path), config, device)
+            rgb = render_with_pipeline(isp, cnn, raw)
+        rgb_per_scene[scene_name] = rgb.detach().cpu()
+
+    if not rgb_per_scene:
+        return
+
+    strip = lay_strip(rgb_per_scene)
+    if title:
+        strip = annotate_strip(strip, title)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tensor_to_png_rgb(strip, out_path)
+    print(
+        f"  [preview] saved {out_path.name}  "
+        f"({out_path.stat().st_size / 1024:.0f} KB, scenes: "
+        f"{', '.join(rgb_per_scene.keys())})"
+    )
 
 
 def print_eval_results(results, baseline):
@@ -711,7 +836,15 @@ def main():
         quality_weights = None
 
     print("\n[setup] Building training ISP with day params and unfreezing...")
-    isp = ISPPipeline(config, device=device, **ISP_PARAMS["day"])
+    baseline_overrides = load_baseline_overrides(args.baseline_overrides)
+    if baseline_overrides:
+        print(
+            f"[setup] Applying {len(baseline_overrides)} baseline stage "
+            f"overrides on top of day preset: "
+            f"{sorted(baseline_overrides.keys())}"
+        )
+
+    isp = ISPPipeline(config, device=device, **ISP_PARAMS["day"], **baseline_overrides)
     n_tensors, n_scalars = unfreeze_isp(isp)
     print(
         f"  ISP unfrozen: {n_tensors} tensors, {n_scalars} scalar params "
@@ -754,7 +887,11 @@ def main():
     )
     n_total_batches = len(train_loader)
     print(f"\nTrain batches: {n_total_batches} ({len(train_loader.dataset)} patches)")
-    scene_params_by_id = make_full_scene_params(config, device) if args.scene_aware_train else None
+    scene_params_by_id = (
+        make_full_scene_params(config, device, baseline_overrides)
+        if args.scene_aware_train
+        else None
+    )
     scene_loss_weights_by_id = None
     if (
         args.day_loss_weight != 1.0
@@ -1035,6 +1172,32 @@ def main():
             )
             print_eval_results(eval_results, baseline)
 
+            if (
+                args.preview_every
+                and args.preview_every > 0
+                and (epoch % args.preview_every == 0 or epoch == args.epochs)
+            ):
+                preview_paths = {
+                    "day": args.preview_day_raw,
+                    "night": args.preview_night_raw,
+                    "tunnel": args.preview_tunnel_raw,
+                }
+                preview_paths = {k: v for k, v in preview_paths.items() if v}
+                if preview_paths:
+                    try:
+                        preview_out = output_dir / f"preview_epoch_{epoch:02d}.png"
+                        render_training_preview(
+                            isp=isp,
+                            cnn=cnn,
+                            config=config,
+                            device=device,
+                            scene_raw_paths=preview_paths,
+                            out_path=preview_out,
+                            title=f"epoch {epoch}/{args.epochs}",
+                        )
+                    except Exception as exc:
+                        print(f"  [preview] render failed: {exc}")
+
             val_scenes = [r for r in eval_results.values() if r is not None]
             if val_scenes:
                 val_l1y = sum(r["l1_y"] for r in val_scenes) / len(val_scenes)
@@ -1057,7 +1220,7 @@ def main():
                         val_unique,
                         composite_cfg,
                     )
-                    val_guarded_composite, val_vif_guard_violation = compute_vif_guarded_score(
+                    val_vif_guarded, val_vif_guard_violation = compute_vif_guarded_score(
                         composite=val_composite,
                         eval_results=eval_results,
                         baseline=baseline,
@@ -1065,11 +1228,18 @@ def main():
                         penalty=args.vif_guard_penalty,
                         absolute_min=args.vif_min_per_scene,
                     )
+                    val_guarded_composite, val_l1_uv_guard_violation = compute_l1_uv_guarded_score(
+                        composite=val_vif_guarded,
+                        eval_results=eval_results,
+                        threshold=args.l1_uv_max_per_scene,
+                        penalty=args.l1_uv_guard_penalty,
+                    )
                 else:
                     val_composite_terms = None
                     val_composite = None
                     val_guarded_composite = None
                     val_vif_guard_violation = None
+                    val_l1_uv_guard_violation = None
 
                 epoch_record.update(
                     {
@@ -1091,6 +1261,7 @@ def main():
                         "val_composite": val_composite,
                         "val_guarded_composite": val_guarded_composite,
                         "val_vif_guard_violation": val_vif_guard_violation,
+                        "val_l1_uv_guard_violation": val_l1_uv_guard_violation,
                         "val_per_scene": eval_results,
                     }
                 )
@@ -1119,7 +1290,12 @@ def main():
                         chosen_value = val_loss
                         chosen_name = "val_loss"
                     else:
-                        if args.vif_guard_ratio > 0.0 or args.vif_min_per_scene > 0.0:
+                        any_guard_active = (
+                            args.vif_guard_ratio > 0.0
+                            or args.vif_min_per_scene > 0.0
+                            or args.l1_uv_max_per_scene > 0.0
+                        )
+                        if any_guard_active:
                             is_best = guarded_is_best
                             chosen_value = val_guarded_composite
                             chosen_name = "guarded_composite"
@@ -1162,6 +1338,7 @@ def main():
                             "composite": val_composite,
                             "guarded_composite": val_guarded_composite,
                             "vif_guard_violation": val_vif_guard_violation,
+                            "l1_uv_guard_violation": val_l1_uv_guard_violation,
                             "best_criterion": chosen_name,
                             "best_criterion_value": chosen_value,
                         },
