@@ -1,0 +1,65 @@
+{
+  "variant": "e2e_optuna",
+  "e2e_checkpoint": "/content/ISP/artifacts/checkpoints/e2e_quality/e2e_best.pth",
+  "warm_checkpoint": null,
+  "optuna_best_json": "/content/ISP/artifacts/checkpoints/optuna_isp_knobs/optuna_best_params_unconstrained.json",
+  "device": "cuda",
+  "scenes": [
+    "night"
+  ],
+  "metric_stride": 4,
+  "compute_iqa": true,
+  "structural_overrides": {
+    "denoise_radius": 2,
+    "ltm_radius": 7,
+    "ltm_downsample": 0.25,
+    "post_denoise_radius": 0,
+    "sharp_radius": 1.5,
+    "raw_y_blur_radius": 14,
+    "color_smoothing_radius": 2
+  },
+  "scene_variant_overrides": {
+    "night": {
+      "post_denoise_radius": 0,
+      "denoise_radius": 2,
+      "color_smoothing_radius": 2,
+      "sharp_radius": 1.5,
+      "ltm_radius": 7,
+      "ltm_downsample": 0.25,
+      "raw_y_blur_radius": 14
+    }
+  },
+  "scene_render": {
+    "night": {
+      "scene": "night",
+      "output_yuv": "/content/full_video_eval_outputs/e2e_optuna_unconstrained/night/videos/night_e2e_optuna.yuv",
+      "render_num_frames": 1261,
+      "render_seconds": 535.831424298,
+      "render_fps": 2.353352085783422,
+      "mode": "e2e_optuna"
+    }
+  },
+  "scene_metrics": {
+    "night": {
+      "scene": "night",
+      "num_frames": 316,
+      "metric_stride": 4,
+      "l1_y": 0.0955585384788581,
+      "l1_uv": 0.016542373885270915,
+      "vif": 0.8083085706339607,
+      "nrqm": 8.337133151066455,
+      "unique": 0.16558028613452952,
+      "metric_seconds": 1644.562357319,
+      "composite": 1.6972153144521163
+    }
+  },
+  "overall_metrics": {
+    "num_frames": 316,
+    "l1_y": 0.0955585384788581,
+    "l1_uv": 0.016542373885270915,
+    "vif": 0.8083085706339607,
+    "nrqm": 8.337133151066455,
+    "unique": 0.16558028613452952,
+    "composite": 1.6972153144521163
+  }
+}

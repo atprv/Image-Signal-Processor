@@ -1,0 +1,65 @@
+{
+  "variant": "e2e_optuna",
+  "e2e_checkpoint": "/content/ISP/artifacts/checkpoints/e2e_quality/e2e_best.pth",
+  "warm_checkpoint": null,
+  "optuna_best_json": "/content/ISP/artifacts/checkpoints/optuna_isp_knobs/optuna_best_params_unconstrained.json",
+  "device": "cuda",
+  "scenes": [
+    "day"
+  ],
+  "metric_stride": 1,
+  "compute_iqa": true,
+  "structural_overrides": {
+    "denoise_radius": 2,
+    "ltm_radius": 7,
+    "ltm_downsample": 0.25,
+    "post_denoise_radius": 0,
+    "sharp_radius": 1.5,
+    "raw_y_blur_radius": 14,
+    "color_smoothing_radius": 2
+  },
+  "scene_variant_overrides": {
+    "day": {
+      "post_denoise_radius": 0,
+      "denoise_radius": 2,
+      "color_smoothing_radius": 2,
+      "sharp_radius": 1.5,
+      "ltm_radius": 7,
+      "ltm_downsample": 0.25,
+      "raw_y_blur_radius": 14
+    }
+  },
+  "scene_render": {
+    "day": {
+      "scene": "day",
+      "output_yuv": "/content/full_video_eval_outputs/e2e_optuna_unconstrained/day/videos/day_e2e_optuna.yuv",
+      "render_num_frames": 331,
+      "render_seconds": 142.27770221099996,
+      "render_fps": 2.3264362219536134,
+      "mode": "e2e_optuna"
+    }
+  },
+  "scene_metrics": {
+    "day": {
+      "scene": "day",
+      "num_frames": 331,
+      "metric_stride": 1,
+      "l1_y": 0.06850857457590608,
+      "l1_uv": 0.021019512376666428,
+      "vif": 0.558436187012318,
+      "nrqm": 6.900117995155542,
+      "unique": 0.6550247891611923,
+      "metric_seconds": 1689.889774872,
+      "composite": 1.4667895829149364
+    }
+  },
+  "overall_metrics": {
+    "num_frames": 331,
+    "l1_y": 0.06850857457590608,
+    "l1_uv": 0.021019512376666428,
+    "vif": 0.558436187012318,
+    "nrqm": 6.900117995155542,
+    "unique": 0.6550247891611923,
+    "composite": 1.4667895829149364
+  }
+}
