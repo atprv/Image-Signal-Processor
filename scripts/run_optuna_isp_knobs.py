@@ -148,6 +148,35 @@ def parse_args() -> argparse.Namespace:
         "Useful for narrowing the search after a coarse pilot.",
     )
 
+    p.add_argument(
+        "--vif-min-per-scene",
+        type=float,
+        default=0.6,
+        help="Per-scene VIF lower bound for the trial-level guard. "
+        "Trials with VIF_scene < this value on any scene are penalised. "
+        "Mirrors the same flag in run_e2e_train.py.",
+    )
+    p.add_argument(
+        "--vif-guard-penalty",
+        type=float,
+        default=10.0,
+        help="Penalty coefficient for per-scene VIF below the floor.",
+    )
+    p.add_argument(
+        "--l1-uv-max-per-scene",
+        type=float,
+        default=0.020,
+        help="Per-scene chrominance L1 ceiling."
+        "Mirrors --vif-min-per-scene but bounds L1_UV "
+        "from above. ~0.020 is roughly 1.8x baseline L1_UV. Set 0 to disable.",
+    )
+    p.add_argument(
+        "--l1-uv-guard-penalty",
+        type=float,
+        default=10.0,
+        help="Penalty coefficient for L1_UV guard violations.",
+    )
+
     return p.parse_args()
 
 
@@ -440,8 +469,14 @@ def run_trial(
     trained_diff_state: dict[str, torch.Tensor],
     device: str,
     eval_max_frames: int | None,
+    vif_min_per_scene: float = 0.0,
+    vif_guard_penalty: float = 10.0,
+    l1_uv_max_per_scene: float = 0.0,
+    l1_uv_guard_penalty: float = 10.0,
 ) -> float:
-    """Optuna objective: average composite over scenes for the sampled knobs."""
+    """Optuna objective: average composite over scenes for the sampled knobs,
+    penalised by per-scene VIF and L1_UV guard violations.
+    """
     sampled = sample_knobs(trial, specs)
 
     try:
@@ -519,12 +554,31 @@ def run_trial(
     avg_nrqm = sum(nrqms) / len(nrqms)
     avg_unique = sum(uniques) / len(uniques)
 
+    vif_violation = 0.0
+    if vif_min_per_scene > 0.0:
+        for metrics in per_scene.values():
+            vif_violation += max(0.0, float(vif_min_per_scene) - float(metrics["vif"]))
+
+    l1_uv_violation = 0.0
+    if l1_uv_max_per_scene > 0.0:
+        for metrics in per_scene.values():
+            l1_uv_violation += max(0.0, float(metrics["l1_uv"]) - float(l1_uv_max_per_scene))
+
+    objective = (
+        avg_composite
+        - float(vif_guard_penalty) * vif_violation
+        - float(l1_uv_guard_penalty) * l1_uv_violation
+    )
+
     trial.set_user_attr("knobs", sampled)
     trial.set_user_attr("per_scene", per_scene)
     trial.set_user_attr("avg_composite", avg_composite)
     trial.set_user_attr("avg_vif", avg_vif)
     trial.set_user_attr("avg_nrqm", avg_nrqm)
     trial.set_user_attr("avg_unique", avg_unique)
+    trial.set_user_attr("vif_guard_violation", vif_violation)
+    trial.set_user_attr("l1_uv_guard_violation", l1_uv_violation)
+    trial.set_user_attr("guarded_composite", objective)
     trial.set_user_attr(
         "avg_composite_baseline_metric",
         compute_composite(avg_vif, avg_nrqm, avg_unique, composite_cfg),
@@ -532,9 +586,11 @@ def run_trial(
 
     print(
         f"  trial {trial.number:3d}: composite={avg_composite:.4f}  "
-        f"avg_vif={avg_vif:.4f}  nrqm={avg_nrqm:.4f}  unique={avg_unique:.4f}"
+        f"guarded={objective:.4f}  "
+        f"avg_vif={avg_vif:.4f}  nrqm={avg_nrqm:.4f}  unique={avg_unique:.4f}  "
+        f"vif_viol={vif_violation:.4f}  l1_uv_viol={l1_uv_violation:.4f}"
     )
-    return avg_composite
+    return objective
 
 
 def write_csv(study: optuna.Study, csv_path: Path, scenes: list[str]) -> None:
@@ -711,7 +767,6 @@ def main() -> int:
     print(f"Output dir:    {requested_output_dir}")
     if sync_target_dir is not None:
         print(f"Runtime dir:   {output_dir}")
-        print("Storage mode:  local SQLite staging + Drive sync")
     print(f"Study DB:      {db_path}")
     print(f"Study name:    {STUDY_NAME}")
     print(f"CNN ckpt:      {ckpt_path}")
@@ -812,6 +867,10 @@ def main() -> int:
                     trained_diff_state,
                     device,
                     args.eval_max_frames,
+                    vif_min_per_scene=args.vif_min_per_scene,
+                    vif_guard_penalty=args.vif_guard_penalty,
+                    l1_uv_max_per_scene=args.l1_uv_max_per_scene,
+                    l1_uv_guard_penalty=args.l1_uv_guard_penalty,
                 ),
                 n_trials=remaining,
                 gc_after_trial=True,

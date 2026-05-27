@@ -41,6 +41,15 @@ class TrialRecord:
         except (KeyError, TypeError, ValueError):
             return None
 
+    def scene_unique(self, scene: str) -> float | None:
+        per = self.per_scene().get(scene)
+        if not isinstance(per, dict):
+            return None
+        try:
+            return float(per["unique"])
+        except (KeyError, TypeError, ValueError):
+            return None
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
@@ -61,6 +70,12 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         default=("day", "night"),
         help="Scenes that must satisfy the VIF lower bound. Default: day night (mini-val scenes).",
+    )
+    p.add_argument(
+        "--unique-min",
+        type=float,
+        default=0.0,
+        help="Per-scene UNIQUE lower bound (default 0.0, i.e. UNIQUE > 0).",
     )
     p.add_argument(
         "--out",
@@ -144,6 +159,7 @@ def find_guarded_winner(
     trials: list[TrialRecord],
     threshold: float,
     scenes: tuple[str, ...],
+    unique_min: float = 0.0,
 ) -> TrialRecord:
     feasible: list[TrialRecord] = []
     for r in trials:
@@ -153,12 +169,16 @@ def find_guarded_winner(
             if v is None or v < threshold:
                 ok = False
                 break
+            u = r.scene_unique(scene)
+            if u is None or u <= unique_min:
+                ok = False
+                break
         if ok:
             feasible.append(r)
     if not feasible:
         raise RuntimeError(
             f"No feasible trial: no completed trial has VIF >= {threshold} "
-            f"on every scene in {list(scenes)}."
+            f"and UNIQUE > {unique_min} on every scene in {list(scenes)}."
         )
     return max(feasible, key=lambda r: r.objective), feasible
 
@@ -213,11 +233,15 @@ def print_summary(
     scenes: tuple[str, ...],
     feasible_count: int,
     total_completed: int,
+    unique_min: float = 0.0,
 ) -> None:
     print("=" * 72)
-    print("Guarded Optuna selection (post-hoc, formula (15))")
+    print("Guarded Optuna selection")
     print("=" * 72)
-    print(f"Threshold:           VIF_s >= {threshold} for s in {list(scenes)}")
+    print(
+        f"Threshold:           VIF_s >= {threshold} AND UNIQUE_s > {unique_min} "
+        f"for s in {list(scenes)}"
+    )
     print(f"Completed trials:    {total_completed}")
     print(f"Feasible trials:     {feasible_count}/{total_completed}")
     print()
@@ -275,7 +299,9 @@ def main() -> int:
 
     unconstrained = find_unconstrained_winner(trials)
     scenes = tuple(args.scenes)
-    winner, feasible = find_guarded_winner(trials, args.absolute_min, scenes)
+    winner, feasible = find_guarded_winner(
+        trials, args.absolute_min, scenes, unique_min=args.unique_min
+    )
 
     reference_payload: dict[str, Any] = {}
     if reference_path.is_file():
@@ -304,6 +330,7 @@ def main() -> int:
         scenes=scenes,
         feasible_count=len(feasible),
         total_completed=len(trials),
+        unique_min=args.unique_min,
     )
     print()
     print(f"Wrote {out_path}")
