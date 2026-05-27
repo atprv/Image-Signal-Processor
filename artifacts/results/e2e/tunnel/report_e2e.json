@@ -11,15 +11,20 @@
   "compute_iqa": true,
   "structural_overrides": {},
   "scene_variant_overrides": {
-    "tunnel": {}
+    "tunnel": {
+      "post_denoise_radius": 4,
+      "denoise_radius": 2,
+      "color_smoothing_radius": 1,
+      "sharp_radius": 1.0
+    }
   },
   "scene_render": {
     "tunnel": {
       "scene": "tunnel",
-      "output_yuv": "/content/full_video_eval_outputs/e2e/videos/tunnel_e2e.yuv",
+      "output_yuv": "/content/full_video_eval_outputs/e2e/tunnel/videos/tunnel_e2e.yuv",
       "render_num_frames": 413,
-      "render_seconds": 175.98718574200007,
-      "render_fps": 2.346761772788755,
+      "render_seconds": 173.8979225590001,
+      "render_fps": 2.3749564912707757,
       "mode": "e2e"
     }
   },
@@ -28,22 +33,22 @@
       "scene": "tunnel",
       "num_frames": 413,
       "metric_stride": 1,
-      "l1_y": 0.06741956881186575,
-      "l1_uv": 0.036725394269925056,
-      "vif": 0.6041869237549946,
-      "nrqm": 6.616443448147531,
-      "unique": 0.5961859538682148,
-      "metric_seconds": 2115.03078261,
-      "composite": 1.4645597211305013
+      "l1_y": 0.08073565888852242,
+      "l1_uv": 0.022324273822779517,
+      "vif": 0.551151926956223,
+      "nrqm": 6.7286103400999355,
+      "unique": 0.3433072894234346,
+      "metric_seconds": 2077.8084369480002,
+      "composite": 1.3384487241073613
     }
   },
   "overall_metrics": {
     "num_frames": 413,
-    "l1_y": 0.06741956881186575,
-    "l1_uv": 0.036725394269925056,
-    "vif": 0.6041869237549946,
-    "nrqm": 6.616443448147531,
-    "unique": 0.5961859538682148,
-    "composite": 1.4645597211305013
+    "l1_y": 0.08073565888852242,
+    "l1_uv": 0.022324273822779517,
+    "vif": 0.551151926956223,
+    "nrqm": 6.7286103400999355,
+    "unique": 0.3433072894234346,
+    "composite": 1.3384487241073613
   }
 }

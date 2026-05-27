@@ -11,15 +11,20 @@
   "compute_iqa": true,
   "structural_overrides": {},
   "scene_variant_overrides": {
-    "day": {}
+    "day": {
+      "post_denoise_radius": 4,
+      "denoise_radius": 2,
+      "color_smoothing_radius": 1,
+      "sharp_radius": 1.0
+    }
   },
   "scene_render": {
     "day": {
       "scene": "day",
-      "output_yuv": "/content/full_video_eval_outputs/e2e/videos/day_e2e.yuv",
+      "output_yuv": "/content/full_video_eval_outputs/e2e/day/videos/day_e2e.yuv",
       "render_num_frames": 331,
-      "render_seconds": 138.687004748,
-      "render_fps": 2.3866691807313933,
+      "render_seconds": 144.78409592299977,
+      "render_fps": 2.286162702400926,
       "mode": "e2e"
     }
   },
@@ -28,22 +33,22 @@
       "scene": "day",
       "num_frames": 331,
       "metric_stride": 1,
-      "l1_y": 0.061258815971746185,
-      "l1_uv": 0.03902686638279264,
-      "vif": 0.648075195237589,
-      "nrqm": 6.154997201844645,
-      "unique": 0.8125787724901182,
-      "metric_seconds": 1736.122865283,
-      "composite": 1.534434235392502
+      "l1_y": 0.06521236602768438,
+      "l1_uv": 0.017568614950060304,
+      "vif": 0.631175535142962,
+      "nrqm": 6.221250806330194,
+      "unique": 0.33527179476537733,
+      "metric_seconds": 1718.4370576839992,
+      "composite": 1.3650578806977738
     }
   },
   "overall_metrics": {
     "num_frames": 331,
-    "l1_y": 0.061258815971746185,
-    "l1_uv": 0.03902686638279264,
-    "vif": 0.648075195237589,
-    "nrqm": 6.154997201844645,
-    "unique": 0.8125787724901182,
-    "composite": 1.534434235392502
+    "l1_y": 0.06521236602768438,
+    "l1_uv": 0.017568614950060304,
+    "vif": 0.631175535142962,
+    "nrqm": 6.221250806330194,
+    "unique": 0.33527179476537733,
+    "composite": 1.3650578806977738
   }
 }

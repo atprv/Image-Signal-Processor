@@ -11,22 +11,22 @@
 
 ## Overall
 - frames: `331`
-- L1_Y: `0.061259`
-- L1_UV: `0.039027`
-- VIF: `0.648075`
-- NRQM: `6.154997`
-- UNIQUE: `0.812579`
-- Composite: `1.534434`
+- L1_Y: `0.065212`
+- L1_UV: `0.017569`
+- VIF: `0.631176`
+- NRQM: `6.221251`
+- UNIQUE: `0.335272`
+- Composite: `1.365058`
 
 ## Per Scene
 ### day
-- output: `/content/full_video_eval_outputs/e2e/videos/day_e2e.yuv`
+- output: `/content/full_video_eval_outputs/e2e/day/videos/day_e2e.yuv`
 - rendered frames: `331`
-- render FPS: `2.387`
+- render FPS: `2.286`
 - eval frames: `331`
-- L1_Y: `0.061259`
-- L1_UV: `0.039027`
-- VIF: `0.648075`
-- NRQM: `6.154997`
-- UNIQUE: `0.812579`
-- Composite: `1.534434`
+- L1_Y: `0.065212`
+- L1_UV: `0.017569`
+- VIF: `0.631176`
+- NRQM: `6.221251`
+- UNIQUE: `0.335272`
+- Composite: `1.365058`

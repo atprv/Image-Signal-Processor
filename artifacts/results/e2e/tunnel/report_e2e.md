@@ -11,22 +11,22 @@
 
 ## Overall
 - frames: `413`
-- L1_Y: `0.067420`
-- L1_UV: `0.036725`
-- VIF: `0.604187`
-- NRQM: `6.616443`
-- UNIQUE: `0.596186`
-- Composite: `1.464560`
+- L1_Y: `0.080736`
+- L1_UV: `0.022324`
+- VIF: `0.551152`
+- NRQM: `6.728610`
+- UNIQUE: `0.343307`
+- Composite: `1.338449`
 
 ## Per Scene
 ### tunnel
-- output: `/content/full_video_eval_outputs/e2e/videos/tunnel_e2e.yuv`
+- output: `/content/full_video_eval_outputs/e2e/tunnel/videos/tunnel_e2e.yuv`
 - rendered frames: `413`
-- render FPS: `2.347`
+- render FPS: `2.375`
 - eval frames: `413`
-- L1_Y: `0.067420`
-- L1_UV: `0.036725`
-- VIF: `0.604187`
-- NRQM: `6.616443`
-- UNIQUE: `0.596186`
-- Composite: `1.464560`
+- L1_Y: `0.080736`
+- L1_UV: `0.022324`
+- VIF: `0.551152`
+- NRQM: `6.728610`
+- UNIQUE: `0.343307`
+- Composite: `1.338449`

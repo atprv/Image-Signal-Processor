@@ -7,43 +7,48 @@
   "scenes": [
     "night"
   ],
-  "metric_stride": 1,
+  "metric_stride": 4,
   "compute_iqa": true,
   "structural_overrides": {},
   "scene_variant_overrides": {
-    "night": {}
+    "night": {
+      "post_denoise_radius": 4,
+      "denoise_radius": 2,
+      "color_smoothing_radius": 1,
+      "sharp_radius": 1.0
+    }
   },
   "scene_render": {
     "night": {
       "scene": "night",
-      "output_yuv": "/content/full_video_eval_outputs/e2e/videos/night_e2e.yuv",
+      "output_yuv": "/content/full_video_eval_outputs/e2e/night/videos/night_e2e.yuv",
       "render_num_frames": 1261,
-      "render_seconds": 558.03947523,
-      "render_fps": 2.2596967705201676,
+      "render_seconds": 555.0485434609991,
+      "render_fps": 2.2718733610884705,
       "mode": "e2e"
     }
   },
   "scene_metrics": {
     "night": {
       "scene": "night",
-      "num_frames": 1261,
-      "metric_stride": 1,
-      "l1_y": 0.21971164942733076,
-      "l1_uv": 0.03301082426367489,
-      "vif": 0.9412092595323507,
-      "nrqm": 7.868326809933789,
-      "unique": 1.2498291428367077,
-      "metric_seconds": 6495.096636577,
-      "composite": 2.144651238194918
+      "num_frames": 316,
+      "metric_stride": 4,
+      "l1_y": 0.0938408073344374,
+      "l1_uv": 0.01983366140954291,
+      "vif": 0.8830728611991375,
+      "nrqm": 7.878293541413319,
+      "unique": -0.16264058737956646,
+      "metric_seconds": 1650.1001508059999,
+      "composite": 1.6166886862139471
     }
   },
   "overall_metrics": {
-    "num_frames": 1261,
-    "l1_y": 0.21971164942733076,
-    "l1_uv": 0.03301082426367489,
-    "vif": 0.9412092595323507,
-    "nrqm": 7.868326809933789,
-    "unique": 1.2498291428367077,
-    "composite": 2.144651238194918
+    "num_frames": 316,
+    "l1_y": 0.0938408073344374,
+    "l1_uv": 0.01983366140954291,
+    "vif": 0.8830728611991375,
+    "nrqm": 7.878293541413319,
+    "unique": -0.16264058737956646,
+    "composite": 1.6166886862139471
   }
 }

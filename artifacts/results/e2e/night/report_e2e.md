@@ -6,27 +6,27 @@
 - optuna overrides: `None`
 - device: `cuda`
 - scenes: `night`
-- metric_stride: `1`
+- metric_stride: `4`
 - compute_iqa: `True`
 
 ## Overall
-- frames: `1261`
-- L1_Y: `0.219712`
-- L1_UV: `0.033011`
-- VIF: `0.941209`
-- NRQM: `7.868327`
-- UNIQUE: `1.249829`
-- Composite: `2.144651`
+- frames: `316`
+- L1_Y: `0.093841`
+- L1_UV: `0.019834`
+- VIF: `0.883073`
+- NRQM: `7.878294`
+- UNIQUE: `-0.162641`
+- Composite: `1.616689`
 
 ## Per Scene
 ### night
-- output: `/content/full_video_eval_outputs/e2e/videos/night_e2e.yuv`
+- output: `/content/full_video_eval_outputs/e2e/night/videos/night_e2e.yuv`
 - rendered frames: `1261`
-- render FPS: `2.260`
-- eval frames: `1261`
-- L1_Y: `0.219712`
-- L1_UV: `0.033011`
-- VIF: `0.941209`
-- NRQM: `7.868327`
-- UNIQUE: `1.249829`
-- Composite: `2.144651`
+- render FPS: `2.272`
+- eval frames: `316`
+- L1_Y: `0.093841`
+- L1_UV: `0.019834`
+- VIF: `0.883073`
+- NRQM: `7.878294`
+- UNIQUE: `-0.162641`
+- Composite: `1.616689`
